@@ -69,7 +69,7 @@ jobs:
           cd "$RUNNER_TEMP/xray"
           build() {
             mkdir -p "$GITHUB_WORKSPACE/app/src/main/jniLibs/$1"
-            GOOS=android GOARCH=$2 GOARM=$3 go build -trimpath -ldflags "-s -w -buildid=" \
+            GOOS=android GOARCH=$2 GOARM=$3 go build -trimpath -ldflags "-s -w -buildid= -checklinkname=0" \
               -o "$GITHUB_WORKSPACE/app/src/main/jniLibs/$1/libxray.so" ./main
           }
           build arm64-v8a arm64 ""
