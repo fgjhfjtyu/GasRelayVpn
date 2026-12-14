@@ -9,9 +9,9 @@ android {
         applicationId = "com.hosein.gasvpn"
         minSdk = 29
         targetSdk = 33
-        versionCode = 2
-        versionName = "1.2"
-        ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
+        versionCode = 3
+        versionName = "1.3"
+        ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64") }
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
@@ -20,12 +20,14 @@ android {
     kotlinOptions { jvmTarget = "17" }
     packaging {
         resources { excludes += setOf("META-INF/versions/**", "META-INF/*.MF", "META-INF/AL2.0", "META-INF/LGPL2.1") }
-        jniLibs { useLegacyPackaging = true }
+        jniLibs {
+            useLegacyPackaging = true
+            keepDebugSymbols += setOf("**/libxray.so")
+        }
     }
 }
 dependencies {
-    implementation("org.bouncycastle:bcprov-jdk18on:1.78.1")
-    implementation("org.bouncycastle:bcpkix-jdk18on:1.78.1")
-    // sing-box core (libbox), cloned and built from GitHub by the Actions workflow.
-    implementation(files("libs/libbox.aar"))
+    implementation("androidx.core:core-ktx:1.13.1")
+    implementation("androidx.work:work-runtime-ktx:2.9.1")
+    implementation("com.google.zxing:core:3.5.3")
 }

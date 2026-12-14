@@ -8,4 +8,8 @@
         <item name="android:textColorPrimary">#E8EAF8</item>
         <item name="android:colorAccent">@color/teal</item>
     </style>
+    <style name="GasRelayDrawerAnimation">
+        <item name="android:windowEnterAnimation">@anim/drawer_enter</item>
+        <item name="android:windowExitAnimation">@anim/drawer_exit</item>
+    </style>
 </resources>

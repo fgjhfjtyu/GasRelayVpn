@@ -1,9 +1,11 @@
 package hev.htproxy;
 
-/** JNI binding of hev-socks5-tunnel (class name must match the native library's default). */
-public class TProxyService {
+/** JNI binding matching the upstream hev-socks5-tunnel registration contract. */
+public final class TProxyService {
+    private TProxyService() { }
     static { System.loadLibrary("hev-socks5-tunnel"); }
-    public static native void TProxyStartService(String configPath, int fd);
-    public static native void TProxyStopService();
+    public static native boolean TProxyStartService(String configPath, int fd);
+    public static native boolean TProxyStopService();
+    public static native boolean TProxyIsRunning();
     public static native long[] TProxyGetStats();
 }

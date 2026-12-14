@@ -7,25 +7,15 @@ import org.json.JSONObject
 
 /**
  * One entry in the server list.
- *  type "proxy"  : data = { ob: <sing-box style outbound>, uri?: original share link }
- *  type "gas"    : data = { id, key, ip, sni }  (Google Apps Script relay)
- *  type "sbjson" : data = { cfg: <complete sing-box configuration as text> }
+ *  type "proxy"  : data = { ob: <normalized proxy outbound>, uri?: original share link }
  */
 class Profile(val id: String, var type: String, var name: String, var data: JSONObject) {
     fun toJson(): JSONObject = JSONObject().put("id", id).put("type", type).put("name", name).put("data", data)
 
     /** Short label shown on the card (protocol). */
-    fun tag(): String = when (type) {
-        "gas" -> "GAS"
-        "sbjson" -> "JSON"
-        else -> data.optJSONObject("ob")?.optString("type", "")?.uppercase().orEmpty().ifEmpty { "PROXY" }
-    }
+    fun tag(): String = data.optJSONObject("ob")?.optString("type", "")?.uppercase().orEmpty().ifEmpty { "PROXY" }
 
-    fun subtitle(): String = when (type) {
-        "gas" -> "Google Apps Script · " + data.optString("id").let { if (it.length > 14) it.take(14) + "…" else it }
-        "sbjson" -> "پیکربندی کامل sing-box"
-        else -> data.optJSONObject("ob")?.let { "${it.optString("server")}:${it.optInt("server_port")}" } ?: ""
-    }
+    fun subtitle(): String = data.optJSONObject("ob")?.let { "${it.optString("server")}:${it.optInt("server_port")}" } ?: ""
 
     companion object {
         fun fromJson(j: JSONObject) = Profile(j.getString("id"), j.getString("type"), j.optString("name", "?"), j.optJSONObject("data") ?: JSONObject())
@@ -51,10 +41,10 @@ object Profiles {
     }
 }
 
-/** Connection state shared between the three VpnServices and the UI (through SharedPreferences). */
+/** Connection state shared between the Xray VPN service and the UI (through SharedPreferences). */
 object VpnState {
     const val ACTIVE = "active"
-    const val STATUS = "sb_status"
+    const val STATUS = "xray_status"
     private fun p(c: Context) = c.getSharedPreferences("cfg", Context.MODE_PRIVATE)
 
     fun setActive(c: Context, engine: String, status: String) {
@@ -71,3 +61,4 @@ object VpnState {
     }
     fun status(c: Context, s: String) { p(c).edit().putString(STATUS, s).apply() }
 }
+
