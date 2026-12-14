@@ -353,18 +353,31 @@ class MainActivity : Activity() {
     }
 
     private fun measure(p: Profile): String {
+        val startedAt = System.currentTimeMillis()
         return try {
-            val t0 = System.currentTimeMillis()
-            when (p.type) {
-                "gas" -> { Relay.test(cfgOf(p)); Relay.reset() }
+            val tested = when (p.type) {
+                "gas" -> {
+                    Relay.test(cfgOf(p))
+                    Relay.reset()
+                    true
+                }
                 "proxy" -> {
                     val ob = p.data.getJSONObject("ob")
-                    Socket().use { it.connect(InetSocketAddress(ob.getString("server"), ob.getInt("server_port")), 5000) }
+                    Socket().use { socket ->
+                        socket.connect(
+                            InetSocketAddress(ob.getString("server"), ob.getInt("server_port")),
+                            5000
+                        )
+                    }
+                    true
                 }
-                else -> return "—"
+                else -> false
             }
-            "${System.currentTimeMillis() - t0} ms"
-        } catch (_: Exception) { "خطا" }
+
+            if (tested) "${System.currentTimeMillis() - startedAt} ms" else "—"
+        } catch (_: Exception) {
+            "خطا"
+        }
     }
 
     private fun testOne(p: Profile) {
