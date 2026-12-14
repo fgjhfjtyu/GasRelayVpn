@@ -1,0 +1,6 @@
+build/
+.gradle/
+local.properties
+native/
+app/src/main/jniLibs/
+app/libs/*.aar
