@@ -1,58 +1,42 @@
 # GasRelay VPN — Xray-core edition
 
-This is an extension of the supplied GasRelayVpn Android project. It keeps GasRelay's own dark navy, indigo and teal visual language, Persian RTL layout, launcher identity and server-card style. The supplied v2rayNG 2.4.6 source was used to map the navigation drawer and settings categories; GasRelay's screens are implemented in its own UI rather than embedding a second application.
+این نسخه توسعهٔ پروژهٔ اصلی GasRelayVpn است؛ پروژه از نو جایگزین نشده است. هویت تیرهٔ سرمه‌ای/نیلی/فیروزه‌ای GasRelay، نشان برنامه، کارت‌های سرور و رابط فارسی RTL حفظ شده‌اند. ساختار منو و گروه‌های تنظیمات از سورس مرجع v2rayNG 2.4.6 استخراج و در رابط مستقل GasRelay بازسازی شده‌اند.
 
-## Engine and network bridge
+## موتور و ساخت
 
-- Xray-core is the only proxy/VPN core in the app. The sing-box AAR, Gradle dependency, services, Kotlin paths and build steps have been removed.
-- GitHub Actions checks out the official XTLS/Xray-core tag configured in `.github/workflows/build.yml`, builds the Android executable for `arm64-v8a`, `armeabi-v7a` and `x86_64`, and packages it in the APK.
-- HEV SOCKS5 Tunnel is retained as the TUN-to-local-SOCKS bridge used by the Android `VpnService`; it is not an alternative proxy core.
-- The Google Apps Script relay implementation is removed.
-- Xray is started as one managed child process. The service monitors unexpected process exit, captures its output, and shuts down the tunnel on failure.
+- Xray-core تنها موتور برنامه است؛ سرویس‌های sing-box و پیاده‌سازی Google Apps Script حذف شده‌اند.
+- GitHub Actions سورس upstream Xray را از tag پین‌شده در `.github/workflows/build.yml` می‌گیرد و برای ABIهای `arm64-v8a`، `armeabi-v7a` و `x86_64` می‌سازد.
+- HEV SOCKS5 Tunnel پل TUN-to-SOCKS است و موتور جایگزین محسوب نمی‌شود.
+- سرویس Xray به‌صورت child process واحد اجرا می‌شود، خروج غیرمنتظره را پایش می‌کند و خروجی موتور را ذخیره می‌کند.
 
-## GasRelay-styled hamburger menu
+## منوی همبرگری GasRelay
 
-The drawer follows the ten destinations in the supplied v2rayNG 2.4.6 source, reimplemented as GasRelay-styled rows/cards:
+منو ده مقصد هم‌نام با دسته‌بندی مرجع دارد: اشتراک‌ها، پروکسی برنامه‌ها، مسیریابی، فایل‌های Geo، تنظیمات، معرفی، گزارش‌ها، بررسی به‌روزرسانی، پشتیبان‌گیری/بازیابی و درباره. طراحی آن با کارت‌ها، رنگ و RTL خود GasRelay انجام شده است.
 
-1. Subscriptions — add, edit, refresh one, refresh all and delete; custom User-Agent; background auto-update interval and result notifications.
-2. Per-app proxy — bypass selected apps or route only selected apps through the Android VPN.
-3. Routing — private/LAN direct mode plus custom domain, IP, GeoSite and GeoIP rules.
-4. Geo assets — download and remove `geoip.dat` and `geosite.dat` in Xray's private asset directory.
-5. Settings — eight v2rayNG-aligned groups: UI, VPN, Xray core, Mux, Fragment, Observatory, Advanced and Run Mode.
-6. Promotion — share the GasRelay app description.
-7. Logs — view, refresh and clear saved Xray process output.
-8. Check update — query a configured GitHub repository's latest Release.
-9. Backup/restore — export and restore profiles, group names, subscription metadata, app preferences and settings.
-10. About — engine and third-party notices.
+## امکانات پیاده‌سازی‌شده
 
-## Server and profile features
+- مدیریت سرور: ورود از کلیپ‌بورد، متن دستی، فایل، Xray JSON و QR از تصویر؛ تغییر نام؛ ویرایش JSON پیکربندی Xray؛ کپی لینک اصلی؛ انتخاب و حذف.
+- گروه‌بندی سرورها: ساخت، تغییرنام، فیلتر، انتقال و ادغام به گروه عمومی.
+- اشتراک‌ها: افزودن، ویرایش، حذف، به‌روزرسانی یک یا همه، User-Agent و زمان‌بندی خودکار با WorkManager و اعلان نتیجه.
+- پروکسی برنامه‌ها: allow-list یا bypass-list با اعمال روی Android `VpnService.Builder`.
+- مسیریابی: قوانین مستقیم/مسدود برای domain و IP، شبکه خصوصی و ارجاع‌های GeoIP/GeoSite.
+- دارایی‌ها: دانلود و واردکردن `geoip.dat` و `geosite.dat`.
+- تنظیمات Xray: DNS و host mappings، IPv6، MTU، آدرس TUN، sniffing، routeOnly، Mux/XUDP، سطح گزارش، domain strategy و SOCKS port/auth/UDP/sharing.
+- Observatory ساده: نمونه‌برداری TCP زمان‌بندی‌شده و انتخاب بهترین latency ثبت‌شده.
+- گزارش‌ها: ذخیره و مشاهده خروجی فرایند Xray، تازه‌سازی و پاک‌سازی.
+- پشتیبان‌گیری: پروفایل‌ها، گروه‌ها، اشتراک‌ها و تنظیمات GasRelay در JSON و بازیابی آن.
+- اتصال خودکار پس از بوت، در صورت فعال‌سازی کاربر و وجود مجوز VPN.
 
-- Import links from clipboard or manual paste.
-- Import Xray-compatible JSON outbounds and text files.
-- Import a QR code from an image selected from the device. Live camera scanning is not included in this revision.
-- Manage server names, groups, selection, deletion, share-link copy and movement between groups.
-- TCP endpoint delay checks, test-all, optional failure removal and optional sorting.
-- Periodic TCP endpoint sampling for the basic lowest-latency selection mode.
-- Subscription refresh retains IDs for unchanged server entries so the selected profile can remain selected after an update.
+## محدودیت‌های صریح
 
-## Settings wired to this build
+این نسخه پورت کامل ۱:۱ از v2rayNG نیست. گزینه‌هایی که در Xray یا معماری فعلی معادل اجرایی ندارند غیرفعال یا صرفاً توضیحی هستند: Fragment، FakeDNS، DNS محلی مستقل، append HTTP proxy، تنظیمات parallel/stale/region DNS، Hysteria port hopping، Root mode، LAN root sharing، تغییر زبان/پوسته و HTTP Least-Load. اسکن QR زنده با دوربین، تست سرعت دانلود، تست تأخیر URL از داخل تونل و نصب خودکار APK نیز پیاده‌سازی نشده‌اند. Observatory و تست سرور GasRelay فعلاً latency اتصال TCP به endpoint را می‌سنجند، نه سرعت واقعی و نه HTTP probe پروکسی‌شده. واردکردن JSON کامل Xray فقط outboundهای قابل‌پشتیبانی را استخراج می‌کند و تمام inbound/routing فایل ورودی را جایگزین تنظیمات برنامه نمی‌کند. Hysteria2 و TUIC نیز پروفایل قابل‌اتصال این موتور نیستند.
 
-The Xray configuration consumes DNS servers and host mappings, IPv6, TUN IPv4 and MTU, private-network routing, direct/blocked domain and IP rules, GeoIP/GeoSite references, sniffing and routeOnly, SOCKS port/listen/auth/UDP, Xray log level, Mux/XUDP settings, and supported transport/TLS/Reality fields. Per-app allow/disallow is applied through Android's `VpnService.Builder`. HEV log level and read/write timeouts are passed to the TUN bridge. The optional boot-connect setting starts the saved Xray configuration after reboot only when the user has enabled it and Android VPN permission is already granted.
+شرح تطبیق تک‌تک موارد مرجع در `V2RAYNG_FEATURE_AUDIT.md` آمده است.
 
-## Compatibility boundaries
+## ساخت با GitHub Actions
 
-This is an Xray-only client, so the app does not claim support for options or protocols that require a different core or a separate implementation. Hysteria2 and TUIC links are not supported by Xray-core and are rejected/omitted. Fragment, FakeDNS, local-DNS mode, HTTP-proxy append, DNS parallel/stale/region controls, Hysteria port hopping, root mode, language/theme switching, least-load HTTP probing and live camera QR scanning are not active in this revision. The Observatory implementation is a TCP endpoint measurement, not a proxied HTTP health check or download-speed test. The delay checker is likewise a TCP reachability measurement rather than v2rayNG's proxied URL delay test. Importing an Xray JSON file imports its supported outbounds; it does not preserve the source file's complete custom inbound/routing policy as a full configuration.
+سورس را به مخزن GitHub خود push کن و workflow با نام **Build GasRelay Xray APK** را اجرا کن. در صورت موفقیت، artifact با نام `GasRelayVpn-Xray-debug` منتشر می‌شود. در این محیط Android SDK/Gradle نصب نیست، بنابراین APK را محلی کامپایل و تأیید نکرده‌ایم.
 
-The settings screen keeps the same category structure but marks unavailable functions as disabled or explains the difference. It does not show a setting as operational unless it is connected to this Xray build.
+## مجوزها و اعلان‌ها
 
-## Build on GitHub
-
-Push this source tree to a GitHub repository and open **Actions → Build GasRelay Xray APK**. A successful workflow publishes the `GasRelayVpn-Xray-debug` artifact. The APK includes native outputs for `arm64-v8a`, `armeabi-v7a` and `x86_64`.
-
-The workflow is pinned to official Xray-core tag `v26.11.9`. Change `XRAY_TAG` only after checking the upstream release and compatibility of the Xray configuration builder.
-
-## Third-party licensing
-
-- Xray-core: Mozilla Public License 2.0.
-- HEV SOCKS5 Tunnel: MIT License.
-- v2rayNG 2.4.6 was supplied as the reference for menu organization and setting names. This project reimplements the requested screens and does not include v2rayNG Kotlin source files. Review upstream GPL-3.0 terms before copying any upstream implementation code into this project.
+Xray-core و HEV مجوزهای upstream خود را دارند. در این تغییر، ساختار صفحات v2rayNG به‌عنوان مرجع استفاده شده و فایل‌های Kotlin آن به GasRelay کپی نشده‌اند. در صورت انتقال مستقیم هر بخش از کد v2rayNG باید الزامات GPL-3.0، اعلان‌های کپی‌رایت و متن مجوز آن جداگانه رعایت شود. جزئیات در `THIRD_PARTY_NOTICES.md` است.

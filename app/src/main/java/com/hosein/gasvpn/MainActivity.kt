@@ -346,6 +346,7 @@ class MainActivity : Activity() {
         m.menu.add(0, 2, 1, "افزودن دستی لینک یا JSON")
         m.menu.add(0, 3, 2, "وارد کردن از فایل کانفیگ")
         m.menu.add(0, 4, 3, "وارد کردن QR از تصویر")
+        m.menu.add(0, 5, 4, "تست تأخیر همهٔ سرورها")
         m.setOnMenuItemClickListener {
             when (it.itemId) {
                 1 -> {
@@ -356,6 +357,7 @@ class MainActivity : Activity() {
                 2 -> addManual()
                 3 -> startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).apply { addCategory(Intent.CATEGORY_OPENABLE); type = "*/*" }, 2)
                 4 -> startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).apply { addCategory(Intent.CATEGORY_OPENABLE); type = "image/*" }, 4)
+                5 -> testAll()
             }
             true
         }
@@ -959,16 +961,18 @@ class MainActivity : Activity() {
     private fun showRowMenu(anchor: View, p: Profile) {
         val m = PopupMenu(this, anchor)
         m.menu.add(0, 1, 0, "تست تأخیر")
-        m.menu.add(0, 2, 1, "ویرایش")
-        if (p.data.has("uri")) m.menu.add(0, 3, 2, "کپی لینک")
-        m.menu.add(0, 4, 3, "انتقال به گروه")
-        m.menu.add(0, 5, 4, "حذف")
+        m.menu.add(0, 2, 1, "تغییر نام")
+        m.menu.add(0, 6, 2, "ویرایش پیکربندی Xray")
+        if (p.data.has("uri")) m.menu.add(0, 3, 3, "کپی لینک اصلی")
+        m.menu.add(0, 4, 4, "انتقال به گروه")
+        m.menu.add(0, 5, 5, "حذف")
         m.setOnMenuItemClickListener {
             when (it.itemId) {
                 1 -> testOne(p)
                 2 -> rename(p)
-                3 -> { getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("link", p.data.optString("uri"))); toast("لینک کپی شد") }
+                3 -> { getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("link", p.data.optString("uri"))); toast("لینک اصلی کپی شد") }
                 4 -> moveProfileToGroup(p)
+                6 -> editProfileConfig(p)
                 5 -> {
                     val remove = {
                         val l = Profiles.load(prefs).filter { x -> x.id != p.id }
@@ -1037,6 +1041,62 @@ class MainActivity : Activity() {
             .setNegativeButton("لغو", null).setPositiveButton("ذخیره") { _, _ ->
                 val l = Profiles.load(prefs); l.find { it.id == p.id }?.name = f.text.toString().ifBlank { p.name }; Profiles.save(prefs, l); render()
             }.show()
+    }
+
+    /** Edit this one profile as a native Xray outbound/config, then normalize it back into GasRelay storage. */
+    private fun editProfileConfig(profile: Profile) {
+        try {
+            val currentOutbound = profile.data.getJSONObject("ob")
+            val initial = if (currentOutbound.optBoolean("xray_raw")) {
+                currentOutbound.getJSONObject("raw").toString(2)
+            } else {
+                // Expose the converted Xray config, not GasRelay's intermediate link model.
+                XrayProfile.config(currentOutbound)
+            }
+            val name = field("نام سرور", profile.name, false)
+            val editor = EditText(this).apply {
+                setText(initial)
+                textSize = 11f
+                setTextColor(cText)
+                setHintTextColor(cMuted)
+                typeface = Typeface.MONOSPACE
+                gravity = Gravity.TOP or Gravity.START
+                textDirection = View.TEXT_DIRECTION_LTR
+                setSingleLine(false)
+                minLines = 12
+                maxLines = 24
+                background = shape(cInput, 12, cStroke, 1)
+                setPadding(dp(12), dp(10), dp(12), dp(10))
+            }
+            val body = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(dp(16), dp(8), dp(16), 0)
+                addView(name, lp(bottom = 8))
+                addView(editor, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(360)))
+            }
+            dialog().setTitle("ویرایش پیکربندی Xray").setView(body)
+                .setNegativeButton("لغو", null)
+                .setPositiveButton("اعتبارسنجی و ذخیره") { _, _ ->
+                    try {
+                        val parsed = XrayLinkParser.parse(editor.text.toString())
+                        require(parsed.size == 1) { "برای هر کارت فقط یک outbound قابل ذخیره است؛ یک پروفایل را نگه دار" }
+                        val outbound = parsed.single().outbound
+                        require(XrayProfile.supports(outbound.optString("type"))) { "این پروتکل در نسخه Xray برنامه پشتیبانی نشده است" }
+                        val profiles = Profiles.load(prefs)
+                        val target = profiles.firstOrNull { it.id == profile.id } ?: error("پروفایل پیدا نشد")
+                        target.name = name.text.toString().trim().ifBlank { profile.name }
+                        target.data.put("ob", outbound).remove("uri")
+                        Profiles.save(prefs, profiles)
+                        toast("پیکربندی Xray ذخیره شد؛ برای اعمال، اتصال را دوباره برقرار کن")
+                        render()
+                    } catch (e: Exception) {
+                        dialog().setTitle("پیکربندی نامعتبر").setMessage(e.message ?: "JSON یا outbound قابل‌خواندن نیست")
+                            .setPositiveButton("باشه", null).show()
+                    }
+                }.show()
+        } catch (e: Exception) {
+            toast("بازکردن ویرایشگر ناموفق بود: ${e.message}")
+        }
     }
 
     /** Migration: keep only standard proxy profiles; legacy relay entries are discarded. */
