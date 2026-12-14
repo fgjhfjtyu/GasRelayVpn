@@ -11,7 +11,7 @@ android {
         targetSdk = 33
         versionCode = 2
         versionName = "1.2"
-        ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64") }
+        ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17

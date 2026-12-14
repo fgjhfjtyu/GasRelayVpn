@@ -352,18 +352,20 @@ class MainActivity : Activity() {
         return Cfg(Relay.normalizeId(d.optString("id")), d.optString("key").trim(), d.optString("ip", "216.239.38.120"), d.optString("sni", "www.google.com"))
     }
 
-    private fun measure(p: Profile): String = try {
-        val t0 = System.currentTimeMillis()
-        when (p.type) {
-            "gas" -> { Relay.test(cfgOf(p)); Relay.reset() }
-            "proxy" -> {
-                val ob = p.data.getJSONObject("ob")
-                Socket().use { it.connect(InetSocketAddress(ob.getString("server"), ob.getInt("server_port")), 5000) }
+    private fun measure(p: Profile): String {
+        return try {
+            val t0 = System.currentTimeMillis()
+            when (p.type) {
+                "gas" -> { Relay.test(cfgOf(p)); Relay.reset() }
+                "proxy" -> {
+                    val ob = p.data.getJSONObject("ob")
+                    Socket().use { it.connect(InetSocketAddress(ob.getString("server"), ob.getInt("server_port")), 5000) }
+                }
+                else -> return "—"
             }
-            else -> return "—"
-        }
-        "${System.currentTimeMillis() - t0} ms"
-    } catch (_: Exception) { "خطا" }
+            "${System.currentTimeMillis() - t0} ms"
+        } catch (_: Exception) { "خطا" }
+    }
 
     private fun testOne(p: Profile) {
         pings[p.id] = "…"; render()
