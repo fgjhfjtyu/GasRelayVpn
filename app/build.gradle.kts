@@ -26,6 +26,6 @@ android {
 dependencies {
     implementation("org.bouncycastle:bcprov-jdk18on:1.78.1")
     implementation("org.bouncycastle:bcpkix-jdk18on:1.78.1")
-    // sing-box core (libbox), built from third_party/sing-box by the GitHub Actions workflow.
+    // sing-box core (libbox), cloned and built from GitHub by the Actions workflow.
     implementation(files("libs/libbox.aar"))
 }

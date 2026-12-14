@@ -20,14 +20,14 @@ The main screen is a server list in the style of v2rayNG: tap a card to select i
 | VLESS, VMess, Trojan, Shadowsocks | sing-box **or** Xray |
 | Hysteria2, TUIC, complete sing-box JSON | sing-box only |
 
-- **sing-box 1.15.0-beta.1**: source vendored in `third_party/sing-box/`, built to `libbox.aar` by the workflow, run by `SingBoxVpnService` (libbox `PlatformInterface`, TUN).
+- **sing-box 1.15.0-beta.1**: the workflow clones tag `v1.15.0-beta.1` from github.com/SagerNet/sing-box (nothing is vendored in this repo; change `SINGBOX_TAG` in the workflow to switch versions) and builds `libbox.aar`, run by `SingBoxVpnService` (libbox `PlatformInterface`, TUN).
 - **Xray-core** (the core of v2rayNG): the workflow builds the latest Xray-core release for arm64-v8a, armeabi-v7a and x86_64 and bundles it as `libxray.so`. `XrayVpnService` runs it as a child process with a local SOCKS inbound and feeds the VPN interface into it with hev-socks5-tunnel. Xray is not linked as `libv2ray.aar` because two gomobile libraries (libbox and libv2ray) cannot live in one APK (duplicate `go.Seq` and `libgojni.so`).
 - Only one engine can hold the VPN at a time; starting one stops the others.
 - Old single-relay and link settings are migrated into list entries on first start.
 
 Limitations: DNS server type `local` is not provided by the sing-box bridge; Wi-Fi state, neighbor monitor, bridge, auto-redirect and shell are stubs.
 
-Local builds need `app/libs/libbox.aar` (see `third_party/sing-box`: `make lib_install`, then `go run ./cmd/internal/build_libbox -target android`) and `libxray.so` under `app/src/main/jniLibs/<abi>/` (build `./main` of Xray-core with `GOOS=android CGO_ENABLED=0`).
+Local builds need `app/libs/libbox.aar` (clone sing-box, then `make lib_install` and `go run ./cmd/internal/build_libbox -target android`) and `libxray.so` under `app/src/main/jniLibs/<abi>/` (build `./main` of Xray-core with `GOOS=android CGO_ENABLED=0`).
 
 ## Build
 
