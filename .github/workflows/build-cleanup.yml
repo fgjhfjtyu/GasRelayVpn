@@ -1,0 +1,181 @@
+name: Build APK
+
+on:
+  push:
+  workflow_dispatch:
+
+env:
+  SINGBOX_TAG: v1.15.0-beta.1
+  XRAY_TAG: v26.11.9
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout project
+        uses: actions/checkout@v4
+
+      # Remove a stale backup file that may remain when a ZIP is extracted over an older checkout.
+      # Both files declare class MainActivity and cause Kotlin Redeclaration errors.
+      - name: Remove duplicate MainActivity backup
+        run: |
+          set -euo pipefail
+          find app/src/main/java -type f -name 'MainActivity-fixed.kt' -print -delete
+          test -s app/src/main/java/com/hosein/gasvpn/MainActivity.kt
+          if find app/src/main/java -type f -name 'MainActivity-fixed.kt' -print -quit | grep -q .; then
+            echo 'Duplicate MainActivity-fixed.kt still exists' >&2
+            exit 1
+          fi
+          echo 'MainActivity duplicate cleanup passed.'
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      # Build the native tun2socks dependency for the same 64-bit ABIs as the APK.
+      - name: Build tun2socks engine (hev-socks5-tunnel)
+        run: |
+          set -euo pipefail
+          mkdir -p native/jni
+          echo 'include $(call all-subdir-makefiles)' > native/jni/Android.mk
+          printf 'APP_ABI := arm64-v8a x86_64\nAPP_PLATFORM := android-29\n' > native/jni/Application.mk
+          git clone --recursive --depth 1 --shallow-submodules https://github.com/heiher/hev-socks5-tunnel native/jni/hev-socks5-tunnel
+          "$ANDROID_NDK_HOME/ndk-build" -C native -j"$(nproc)"
+          mkdir -p app/src/main/jniLibs
+          cp -r native/libs/* app/src/main/jniLibs/
+          find app/src/main/jniLibs -type f -name '*.so' -print
+
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: '1.27.5'
+          cache: false
+
+      - name: Cache Go modules and build cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/go/pkg/mod
+            ~/.cache/go-build
+          key: go-singbox-${{ runner.os }}-${{ env.SINGBOX_TAG }}
+          restore-keys: |
+            go-singbox-${{ runner.os }}-
+
+      - name: Setup Android NDK r28
+        id: ndk28
+        uses: nttld/setup-ndk@v1
+        with:
+          ndk-version: r28
+
+      # Build sing-box's official Android AAR for 64-bit Android ABIs.
+      - name: Fetch sing-box source
+        run: git clone --depth 1 --branch "$SINGBOX_TAG" https://github.com/SagerNet/sing-box.git "$RUNNER_TEMP/sing-box"
+
+      - name: Build libbox.aar
+        working-directory: ${{ runner.temp }}/sing-box
+        env:
+          ANDROID_NDK_HOME: ${{ steps.ndk28.outputs.ndk-path }}
+        run: |
+          set -euo pipefail
+          make lib_install
+          export PATH="$PATH:$(go env GOPATH)/bin"
+          go run ./cmd/internal/build_libbox -target android -platform android/arm64,android/amd64
+          mkdir -p "$GITHUB_WORKSPACE/app/libs"
+          test -s libbox.aar
+          cp libbox.aar "$GITHUB_WORKSPACE/app/libs/libbox.aar"
+          ls -lh "$GITHUB_WORKSPACE/app/libs/libbox.aar"
+
+      # Xray's official Android build instructions use CGO + NDK for arm64 and amd64.
+      - name: Cache Xray Go modules
+        uses: actions/cache@v4
+        with:
+          path: /home/runner/xray-mod-cache
+          key: xray-go-${{ runner.os }}-${{ env.XRAY_TAG }}
+          restore-keys: |
+            xray-go-${{ runner.os }}-
+
+      - name: Build Xray-core for Android (arm64 and x86_64)
+        env:
+          ANDROID_NDK_HOME: ${{ steps.ndk28.outputs.ndk-path }}
+          GOMODCACHE: /home/runner/xray-mod-cache
+        run: |
+          set -euo pipefail
+
+          echo "Building Xray-core ${XRAY_TAG}"
+          git clone --depth 1 --branch "$XRAY_TAG" https://github.com/XTLS/Xray-core.git "$RUNNER_TEMP/xray"
+          cd "$RUNNER_TEMP/xray"
+
+          NDK_BIN="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin"
+          test -x "$NDK_BIN/aarch64-linux-android24-clang"
+          test -x "$NDK_BIN/x86_64-linux-android24-clang"
+
+          BUILD_ID="$(git rev-parse --short=7 HEAD)"
+          OUT_DIR="$GITHUB_WORKSPACE/app/src/main/jniLibs"
+
+          build_xray() {
+            local abi="$1"
+            local goarch="$2"
+            local compiler="$3"
+            local output="$OUT_DIR/$abi/libxray.so"
+
+            mkdir -p "$(dirname "$output")"
+            echo "Building Xray for $abi ($goarch)"
+
+            env \
+              GOOS=android \
+              GOARCH="$goarch" \
+              CGO_ENABLED=1 \
+              CC="$NDK_BIN/$compiler" \
+              go build \
+                -trimpath \
+                -buildvcs=false \
+                -gcflags='all=-l=4' \
+                -ldflags="-X github.com/xtls/xray-core/core.build=$BUILD_ID -s -w -buildid= -checklinkname=0 -extldflags=-Wl,--pack-dyn-relocs=android" \
+                -o "$output" \
+                -v ./main
+
+            chmod 755 "$output"
+            test -s "$output"
+            file "$output"
+          }
+
+          build_xray arm64-v8a arm64 aarch64-linux-android24-clang
+          build_xray x86_64 amd64 x86_64-linux-android24-clang
+
+          echo 'Built Xray binaries:'
+          ls -lh "$OUT_DIR/arm64-v8a/libxray.so" "$OUT_DIR/x86_64/libxray.so"
+
+      - name: Verify required native libraries
+        run: |
+          set -euo pipefail
+          for abi in arm64-v8a x86_64; do
+            test -s "app/src/main/jniLibs/$abi/libxray.so"
+            test -d "app/src/main/jniLibs/$abi"
+          done
+          test -s app/libs/libbox.aar
+          echo 'Native engine outputs verified.'
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v3
+        with:
+          gradle-version: 8.7
+
+      - name: Build debug APK
+        run: gradle assembleDebug --no-daemon
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: GasRelayVpn-debug
+          path: app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+
+      - name: Upload sing-box AAR
+        uses: actions/upload-artifact@v4
+        with:
+          name: libbox-aar
+          path: app/libs/libbox.aar
+          if-no-files-found: error
